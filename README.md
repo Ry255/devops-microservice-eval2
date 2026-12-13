@@ -1,63 +1,53 @@
-
-# Evaluación Parcial N°2 - Ingeniería DevOps
+# Evaluación Final Transversal (EFT) - Ingeniería DevOps
 
 **Estudiante:** Cristobal Emir Sanhueza Fernandez
 **Sección:** 801D
 **Repositorio:** https://github.com/Ry255/devops-microservice-eval2
 
 ## 📖 Descripción del Proyecto
-
-Este proyecto consiste en un microservicio básico desarrollado en Python con **FastAPI**, el cual ha sido contenerizado y automatizado mediante un pipeline de Integración y Entrega Continua (CI/CD) utilizando **GitHub Actions**. El objetivo principal es demostrar la implementación de buenas prácticas DevOps, incluyendo pruebas automatizadas, análisis de seguridad, orquestación de contenedores y despliegue en la nube (AWS EC2).
+Este repositorio contiene la entrega final para la asignatura Ingeniería DevOps. A lo largo del semestre, el proyecto evolucionó desde un microservicio básico con despliegue en EC2 (EP2) hasta una arquitectura completa de microservicios (frontend + 2 backends) orquestada en **AWS ECS (Fargate)**, con un pipeline de CI/CD totalmente automatizado utilizando **GitHub Actions**, **Docker Hub** y prácticas de seguridad.
 
 ## 🛠️ Tecnologías y Herramientas Utilizadas
+- **Lenguaje:** Python 3.11 (FastAPI)
+- **Contenedores:** Docker y Docker Hub
+- **CI/CD:** GitHub Actions
+- **Pruebas:** PyTest y Smoke Tests (Pruebas de aceptación)
+- **Análisis de Calidad/Seguridad:** SonarCloud y Dependabot
+- **Nube:** AWS (ECS Fargate, CloudWatch)
+- **Control de Versiones:** Git / GitHub
 
-*   **Lenguaje:** Python 3.11
-*   **Framework:** FastAPI / Uvicorn
-*   **Contenedores:** Docker y Docker Compose
-*   **CI/CD:** GitHub Actions
-*   **Pruebas Unitarias:** PyTest
-*   **Análisis de Calidad y Seguridad:** SonarCloud
-*   **Gestión de Dependencias:** Dependabot
-*   **Nube:** AWS EC2 (Ubuntu 26.04 LTS)
+## 🌿 Estrategia de Branching
+Para asegurar la trazabilidad y colaboración, se implementó un flujo tipo Git Flow:
+| Rama | Propósito |
+|------|-----------|
+| `main` | Código en producción. Solo recibe merges desde `develop` o `hotfix/*`. Dispara el despliegue automático. |
+| `develop` | Rama de integración. Recibe las `feature/*`. Dispara la construcción y subida de imágenes a Docker Hub. |
+| `feature/*` | Nuevas características (ej. `feature/add-microservices-dockerfiles`). Se mergean a `develop` vía Pull Request. |
+| `hotfix/*` | Correcciones urgentes. Se crean desde `main` y se mergean vía PR. |
+
+**Convención de Commits:** `feat:`, `fix:`, `ci:`, `docs:`, `hotfix:`.
 
 ## ⚙️ Arquitectura del Pipeline CI/CD
+El pipeline (`.github/workflows/pipeline.yml`) se activa con cada `push` a `main` y `develop`, y con cada Pull Request a `main`. Consta de los siguientes trabajos (jobs):
 
-El pipeline se activa automáticamente con cada `push` a la rama `main` y consta de tres etapas (jobs) secuenciales:
+1. **Build & Test (IE1, IE2):** Instala dependencias de Python, ejecuta pruebas unitarias con `pytest` y construye la imagen Docker base.
+2. **Security & Quality (IE3, IE8):** Ejecuta análisis estático con SonarCloud. *(Nota: Configurado con `continue-on-error: true` para no bloquear el flujo si el servidor de Sonar falla).*
+3. **Push to Docker Hub (IE6, IE7):** Si las pruebas pasan, construye y publica las imágenes del `frontend` y los dos `backends` (`rygamer25/frontend:latest`, etc.) en Docker Hub.
+4. **Deploy to AWS ECS (IE9, IE10):** Se conecta a AWS usando credenciales seguras (GitHub Secrets) y actualiza los servicios en el clúster de ECS (`doy0101-ecs`) forzando un nuevo despliegue.
+5. **Prueba de Aceptación (IE13):** Ejecuta un `curl` al frontend desplegado para verificar que la aplicación esté viva (Health Check) antes de dar el pipeline por exitoso.
 
-1.  **Build & Test (IE1, IE2):**
-    *   Instala las dependencias de Python.
-    *   Ejecuta las pruebas unitarias con `pytest` y genera un reporte de cobertura.
-    *   Construye la imagen Docker del microservicio.
-2.  **Security & Quality (IE3):**
-    *   Descarga el reporte de cobertura generado en el paso anterior.
-    *   Ejecuta el escaneo de código estático con **SonarCloud**.
-    *   *Bloqueo:* Si SonarCloud detecta fallas críticas de seguridad o calidad, el pipeline se detiene y no permite el despliegue.
-3.  **Deploy to EC2 (IE4, IE5):**
-    *   Se conecta vía SSH a la instancia de AWS EC2.
-    *   Descarga la última versión del código (`git pull`).
-    *   Levanta los servicios utilizando **Docker Compose** (`docker compose up -d --build`).
-    *   Realiza un *Health Check* para verificar que el servicio esté en línea.
+## 📦 Orquestación de Contenedores (IE10)
+Se utilizó **AWS ECS con AWS Fargate**. Se definieron 3 tareas (Task Definitions) para el frontend y los dos backends, desplegadas en un clúster llamado `doy0101-ecs`.
 
-## 📦 Orquestación de Contenedores (IE5)
+*Nota técnica:* Debido a restricciones de políticas IAM impuestas por el entorno de AWS Academy Learner Lab (bloqueo de `servicediscovery:CreatePrivateDnsNamespace`), **no fue posible implementar ECS Service Connect**. Como alternativa, los servicios se comunican internamente utilizando las IPs privadas asignadas por la VPC y las reglas del Security Group (`microservicios-sg`).
 
-Para la orquestación, se utiliza **Docker Compose**. El archivo `docker-compose.yml` define la configuración del contenedor del microservicio (puerto 8000, variables de entorno y políticas de reinicio). Esto permite que el despliegue en el entorno cloud (EC2) sea reproducible y fácil de gestionar.
-
-## 📊 Trazabilidad y Calidad (IE4, IE3)
-
-*   **Trazabilidad:** Cada ejecución del pipeline está vinculada a un *commit* específico (identificado por su SHA). Los logs de GitHub Actions y la terminal de la EC2 registran qué versión exacta del código fue desplegada.
-*   **Calidad:** Garantizada por la ejecución obligatoria de pruebas unitarias antes de construir la imagen y por el escaneo de seguridad bloqueante de SonarCloud.
-*   **Dependencias:** Dependabot revisa semanalmente los paquetes de Python, las imágenes de Docker y las Actions para mantener el proyecto actualizado y seguro.
+## 📊 Monitoreo y Métricas (IE11, IE12)
+Se habilitó **Amazon CloudWatch Container Insights** en el clúster de ECS. Esto permite recolectar métricas de CPU, Memoria y tráfico de red (NetworkRxBytes/TxBytes) de los contenedores.
+*(Para la demostración de Dashboards, se utilizan las capturas de pantalla generadas en la Actividad 3.2, donde se configuró un panel detallado con métricas de infraestructura y tráfico).*
 
 ## 🚀 Cómo probar el servicio
-
-El servicio se encuentra desplegado en la nube y puede ser probado accediendo a las siguientes rutas:
-
-*   **Endpoint Raíz:** `http://http://54.226.63.48:8000/`
-    *   *Respuesta esperada:* `{"message": "Hola desde el microservicio DevOps", "version": "2.0.0..."}`
-*   **Health Check:** `http://http://54.226.63.48:8000/health`
-    *   *Respuesta esperada:* `{"status": "ok"}`
-
-*(Nota: El servicio está corriendo actualmente en la instancia EC2 del estudiante).*
+*(Nota: El pipeline está automatizado. Una vez que ECS levanta las tareas, se puede acceder a la IP pública del frontend).*
+- **Endpoint:** `http://<IP_PUBLICA_FRONTEND>:5000/`
 
 ---
 
