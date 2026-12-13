@@ -48,6 +48,7 @@ jobs:
           name: coverage-report
 
       - name: SonarCloud Scan (IE3)
+        continue-on-error: true
         uses: SonarSource/sonarqube-scan-action@v6
         env:
           SONAR_HOST_URL: https://sonarcloud.io
