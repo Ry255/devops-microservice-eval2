@@ -91,7 +91,6 @@ jobs:
           push: true
           tags: ${{ secrets.DOCKERHUB_USERNAME }}/backend2:latest
 
-  # TRABAJO MODIFICADO: Deploy a ECS
   deploy-ecs:
     name: Deploy to AWS ECS (IE9, IE10)
     needs: push-to-dockerhub
