@@ -59,7 +59,7 @@ jobs:
   push-to-dockerhub:
     name: Push to Docker Hub (IE6, IE7)
     needs: [build-and-test, security-scan]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -91,7 +91,6 @@ jobs:
           push: true
           tags: ${{ secrets.DOCKERHUB_USERNAME }}/backend2:latest
 
-  # TRABAJO MODIFICADO: Deploy a ECS
   deploy-ecs:
     name: Deploy to AWS ECS (IE9, IE10)
     needs: push-to-dockerhub
